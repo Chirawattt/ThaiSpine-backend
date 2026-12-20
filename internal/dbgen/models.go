@@ -9,6 +9,33 @@ import (
 	"thaispine/internal/platform/ids"
 )
 
+type Addon struct {
+	ID        ids.ID             `json:"id"`
+	StoreID   ids.ID             `json:"storeId"`
+	Name      string             `json:"name"`
+	Active    bool               `json:"active"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+	CreatedBy ids.ID             `json:"createdBy"`
+	UpdatedAt pgtype.Timestamptz `json:"updatedAt"`
+	UpdatedBy ids.ID             `json:"updatedBy"`
+}
+
+type AddonGroup struct {
+	StoreID ids.ID `json:"storeId"`
+	AddonID ids.ID `json:"addonId"`
+	GroupID ids.ID `json:"groupId"`
+}
+
+type AddonOption struct {
+	ID         ids.ID `json:"id"`
+	StoreID    ids.ID `json:"storeId"`
+	AddonID    ids.ID `json:"addonId"`
+	Name       string `json:"name"`
+	Price      int64  `json:"price"`
+	Commission int64  `json:"commission"`
+	Sort       int32  `json:"sort"`
+}
+
 type AuditLog struct {
 	ID          ids.ID             `json:"id"`
 	StoreID     ids.ID             `json:"storeId"`
@@ -54,6 +81,56 @@ type CommissionRate struct {
 	StaffTypeID *int64 `json:"staffTypeId"`
 	StaffID     ids.ID `json:"staffId"`
 	Amount      int64  `json:"amount"`
+}
+
+type Counter struct {
+	StoreID ids.ID `json:"storeId"`
+	Key     string `json:"key"`
+	Value   int64  `json:"value"`
+}
+
+type Customer struct {
+	ID            ids.ID             `json:"id"`
+	StoreID       ids.ID             `json:"storeId"`
+	MemberCode    string             `json:"memberCode"`
+	Nickname      string             `json:"nickname"`
+	Phone         string             `json:"phone"`
+	FirstName     string             `json:"firstName"`
+	LastName      string             `json:"lastName"`
+	Gender        string             `json:"gender"`
+	AgeRange      string             `json:"ageRange"`
+	NationalityID *ids.ID            `json:"nationalityId"`
+	OccupationID  *ids.ID            `json:"occupationId"`
+	Birthday      pgtype.Date        `json:"birthday"`
+	Email         string             `json:"email"`
+	TaxID         string             `json:"taxId"`
+	Address       string             `json:"address"`
+	LineID        string             `json:"lineId"`
+	CreatedAt     pgtype.Timestamptz `json:"createdAt"`
+	CreatedBy     ids.ID             `json:"createdBy"`
+	UpdatedAt     pgtype.Timestamptz `json:"updatedAt"`
+	UpdatedBy     ids.ID             `json:"updatedBy"`
+}
+
+type CustomerNote struct {
+	ID         ids.ID             `json:"id"`
+	StoreID    ids.ID             `json:"storeId"`
+	CustomerID ids.ID             `json:"customerId"`
+	Text       string             `json:"text"`
+	CreatedAt  pgtype.Timestamptz `json:"createdAt"`
+	CreatedBy  ids.ID             `json:"createdBy"`
+}
+
+type CustomerOption struct {
+	ID        ids.ID             `json:"id"`
+	StoreID   ids.ID             `json:"storeId"`
+	Kind      string             `json:"kind"`
+	Name      string             `json:"name"`
+	Active    bool               `json:"active"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+	CreatedBy ids.ID             `json:"createdBy"`
+	UpdatedAt pgtype.Timestamptz `json:"updatedAt"`
+	UpdatedBy ids.ID             `json:"updatedBy"`
 }
 
 type Floor struct {

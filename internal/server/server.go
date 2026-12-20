@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"thaispine/internal/catalog"
+	"thaispine/internal/customer"
 	"thaispine/internal/identity"
 	"thaispine/internal/platform"
 	"thaispine/internal/resource"
@@ -22,5 +23,6 @@ func New(a *platform.App) http.Handler {
 	resource.Routes(a, mux)
 	catalog.Routes(a, mux)
 	staff.Routes(a, mux)
+	customer.Routes(a, mux)
 	return http.NewCrossOriginProtection().Handler(mux)
 }

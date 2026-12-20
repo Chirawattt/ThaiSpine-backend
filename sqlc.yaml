@@ -21,7 +21,11 @@ sql:
           - { column: "*.type_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
           - { column: "*.service_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
           - { column: "*.staff_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
-          - { column: "sessions.user_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.addon_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.customer_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.nationality_id", nullable: true, go_type: { import: "thaispine/internal/platform/ids", type: "ID", pointer: true } }
+          - { column: "*.occupation_id", nullable: true, go_type: { import: "thaispine/internal/platform/ids", type: "ID", pointer: true } }
+          - { column: "sessions.user_id",go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
           - { column: "*.created_by", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
           - { column: "*.updated_by", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
           - { column: "audit_log.actor_user_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }

@@ -169,6 +169,8 @@ func Routes(a *platform.App, mux *http.ServeMux) {
 		SaveErrs: platform.Constraints{"services_group_fk": "เลือกกลุ่ม"},
 	}.Register(a, mux)
 
+	addonRoutes(a, mux)
+
 	order(a, mux, "/api/v1/service-groups/order", "service_group", func(ctx context.Context, q *dbgen.Queries, store, id ids.ID, pos int32) error {
 		return q.SortServiceGroup(ctx, dbgen.SortServiceGroupParams{ID: id, StoreID: store, Sort: pos})
 	})

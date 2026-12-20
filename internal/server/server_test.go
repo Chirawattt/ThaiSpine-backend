@@ -472,3 +472,102 @@ func TestChannels(t *testing.T) {
 	c.do(409, "PUT", "/pay-channels/"+vid, visa)
 	c.do(204, "DELETE", "/pay-channels/"+vid, nil)
 }
+
+func TestAddons(t *testing.T) {
+	e := setup(t)
+	c := e.owner()
+	group := c.create("/service-groups", m{"name": "Massage", "active": true})
+	body := m{"name": "ยาหม่อง", "groupIds": []string{group}, "active": true,
+		"options": []m{{"id": "ao1712", "name": "เล็ก", "price": 3000, "commission": 0}, {"id": "ao1713", "name": "ใหญ่", "price": 5000, "commission": 500}}}
+	id := c.create("/addons", body)
+	small := e.scalar("SELECT id::text FROM addon_options WHERE name = 'เล็ก'")
+	contains(t, c.do(200, "GET", "/addons", nil), `"groupIds":["`+group+`"]`, `"id":"`+small+`"`)
+
+	c.do(400, "POST", "/addons", m{"name": "x", "groupIds": []string{}, "options": []m{{"name": "a", "price": 1}}})
+	c.do(400, "POST", "/addons", m{"name": "x", "groupIds": []string{group}, "options": []m{}})
+	c.do(400, "POST", "/addons", m{"name": "x", "groupIds": []string{group}, "options": []m{{"name": "a", "price": -1}}})
+	contains(t, c.do(409, "POST", "/addons", m{"name": "x", "groupIds": []string{"999"}, "options": []m{{"name": "a", "price": 1}}}), "ไม่พบกลุ่มบริการ")
+
+	// แก้: ตัวเลือกเดิมใช้ id เดิม ที่ไม่ส่งมาถูกลบ
+	body["options"] = []m{{"id": small, "name": "เล็กพิเศษ", "price": 3500, "commission": 0}}
+	out := c.do(200, "PUT", "/addons/"+id, body)
+	contains(t, out, `"id":"`+small+`"`)
+	if got := e.scalar("SELECT string_agg(id::text || ':' || name, ',') FROM addon_options"); got != small+":เล็กพิเศษ" {
+		t.Fatal(got)
+	}
+	// ลบกลุ่ม = บริการเสริมหลุดจากกลุ่มนั้น
+	c.do(204, "DELETE", "/service-groups/"+group, nil)
+	contains(t, c.do(200, "GET", "/addons", nil), `"groupIds":[]`)
+	c.do(204, "DELETE", "/addons/"+id, nil)
+}
+
+func TestCustomers(t *testing.T) {
+	e := setup(t)
+	owner := e.owner()
+	owner.create("/users", newUser("nok", "staff", "0800000002"))
+	nok := e.client()
+	nok.do(200, "POST", "/auth/login", creds("nok", "nok-password"))
+
+	thai := owner.create("/nationalities", m{"name": "ไทย", "active": true})
+	nok.do(403, "POST", "/nationalities", m{"name": "จีน", "active": true})
+	contains(t, owner.do(409, "POST", "/nationalities", m{"name": "ไทย", "active": true}), "มีชื่อนี้แล้ว")
+	owner.create("/occupations", m{"name": "เกษียณ", "active": true})
+
+	// พนักงานทั่วไปสร้างลูกค้าได้
+	body := m{"nickname": "มาลี", "phone": "082-345-6789", "nationality": "ไทย", "occupation": "เกษียณ", "birthday": "1988-03-05", "notes": []m{{"text": "ความดันสูง"}}}
+	out := nok.do(200, "POST", "/customers", body)
+	contains(t, out, `"memberCode":"`, `0001"`, `"nationality":"ไทย"`, `"birthday":"1988-03-05"`, `"text":"ความดันสูง"`, `"createdAt":"`)
+	if strings.Contains(out, `"gender"`) || strings.Contains(out, `"email"`) {
+		t.Fatal("ช่องว่างต้องไม่ส่งกลับ", out)
+	}
+	var made struct{ ID string }
+	must(t, json.Unmarshal([]byte(out), &made))
+	contains(t, nok.do(409, "POST", "/customers", m{"nickname": "อื่น", "phone": "0823456789"}), "เบอร์นี้")
+	contains(t, nok.do(200, "POST", "/customers", m{"nickname": "ไม่มีเบอร์"}), `0002"`, `"notes":[]`)
+	nok.do(200, "POST", "/customers", m{"nickname": "ไม่มีเบอร์ 2"})
+	for _, bad := range []m{{"nickname": ""}, {"nickname": "x", "phone": "12"}, {"nickname": "x", "email": "x"}, {"nickname": "x", "birthday": "5/3/1988"}, {"nickname": "x", "gender": "z"}} {
+		nok.do(400, "POST", "/customers", bad)
+	}
+	contains(t, nok.do(409, "POST", "/customers", m{"nickname": "x", "nationality": "ดาวอังคาร"}), "ไม่พบสัญชาติ")
+
+	nok.do(204, "POST", "/customers/"+made.ID+"/notes", m{"text": "แพ้น้ำมันงา"})
+	nok.do(404, "POST", "/customers/999/notes", m{"text": "x"})
+	nok.do(400, "POST", "/customers/"+made.ID+"/notes", m{"text": " "})
+	body["nickname"], body["gender"] = "คุณมาลี", "female"
+	contains(t, nok.do(200, "PUT", "/customers/"+made.ID, body), `"nickname":"คุณมาลี"`, `0001"`, "แพ้น้ำมันงา", "ความดันสูง")
+	res, _ := nok.send("DELETE", "/api/v1/customers/"+made.ID, nil)
+	if res.StatusCode != 405 {
+		t.Fatal("ลูกค้าลบไม่ได้", res.StatusCode)
+	}
+
+	// เปลี่ยนชื่อสัญชาติ ลูกค้าเปลี่ยนตาม; ลบที่มีคนใช้ไม่ได้
+	owner.do(200, "PUT", "/nationalities/"+thai, m{"name": "Thai", "active": false})
+	contains(t, owner.do(200, "GET", "/customers", nil), `"nationality":"Thai"`)
+	contains(t, owner.do(409, "DELETE", "/nationalities/"+thai, nil), "มีลูกค้า")
+}
+
+func TestSeedSample(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	must(t, store.SeedSample(ctx, e.app))
+	c := e.owner()
+	contains(t, c.do(200, "GET", "/services", nil), "นวดไทย", `"duration":120`, "นวดประคบสมุนไพร")
+	contains(t, c.do(200, "GET", "/staff", nil), "ฝน", "เมย์")
+	contains(t, c.do(200, "GET", "/beds", nil), `"name":"F3"`)
+	contains(t, c.do(200, "GET", "/addons", nil), "ยาหม่อง")
+	contains(t, c.do(200, "GET", "/channels", nil), "Klook")
+	contains(t, c.do(200, "GET", "/pay-channels", nil), "TrueMoney")
+	contains(t, c.do(200, "GET", "/occupations", nil), "ข้าราชการ")
+	got := e.scalar("SELECT concat_ws(' ', (SELECT count(*) FROM rooms), (SELECT count(*) FROM beds), (SELECT count(*) FROM services), (SELECT count(*) FROM service_variants), (SELECT count(*) FROM staff), (SELECT count(*) FROM channels))")
+	if got != "4 9 5 11 8 10" {
+		t.Fatal(got)
+	}
+	// หน้าจอเรียงตาม id จึงต้องได้ลำดับตามชุดตัวอย่าง
+	order := e.scalar("SELECT concat_ws(' ', (SELECT string_agg(code, '' ORDER BY id) FROM rooms), (SELECT string_agg(name, '' ORDER BY id) FROM beds), (SELECT string_agg(nickname, ',' ORDER BY id) FROM staff))")
+	if want := "ABFC A1A2B1B2C1C2F1F2F3 ฝน,แก้ว,นก,ต่าย,เอ๋,จอย,ปุ้ย,เมย์"; order != want {
+		t.Fatal(order)
+	}
+	if store.SeedSample(ctx, e.app) == nil {
+		t.Fatal("มีข้อมูลแล้วต้องไม่ใส่ซ้ำ")
+	}
+}

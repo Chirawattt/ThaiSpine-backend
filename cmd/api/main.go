@@ -3,6 +3,7 @@
 //	api                  เปิดเซิร์ฟเวอร์
 //	api create-owner     สร้างเจ้าของ (ครั้งแรกจะสร้างร้านให้ด้วย)
 //	api reset-password   ตั้งรหัสผ่านใหม่ (กรณีลืม)
+//	api seed             ใส่ชุดตัวอย่าง (ห้อง บริการ หมอ ฯลฯ) ลงร้านที่ยังว่าง
 package main
 
 import (
@@ -40,9 +41,12 @@ func env(key, fallback string) string {
 }
 
 func run(ctx context.Context) error {
+	if err := loadEnv(".env"); err != nil {
+		return err
+	}
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
-		return errors.New("ต้องตั้ง DATABASE_URL (ดู README.md)")
+		return errors.New("ต้องตั้ง DATABASE_URL ใน .env หรือใน shell (ดู README.md)")
 	}
 	pool, err := platform.Open(ctx, url)
 	if err != nil {
@@ -61,6 +65,12 @@ func run(ctx context.Context) error {
 		srv := &http.Server{Addr: addr, Handler: server.New(app), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 		fmt.Println("listening on http://" + addr)
 		return srv.ListenAndServe()
+	case "seed":
+		if err := store.SeedSample(ctx, app); err != nil {
+			return err
+		}
+		fmt.Println("ใส่ชุดตัวอย่างแล้ว")
+		return nil
 	case "create-owner":
 		return createOwner(ctx, app)
 	case "reset-password":

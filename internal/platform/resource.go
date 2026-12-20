@@ -8,9 +8,10 @@ import (
 	"thaispine/internal/platform/ids"
 )
 
-// Resource = ข้อมูลหลักแบบ list / สร้าง / แก้ / ลบ (อ่านได้ทุกคน แก้ได้เจ้าของกับผู้จัดการ)
+// Resource = ข้อมูลหลักแบบ list / สร้าง / แก้ / ลบ (อ่านได้ทุกคน; แก้ได้ตาม Writers; Delete nil = ลบไม่ได้)
 type Resource[T any] struct {
 	Path, Entity string
+	Writers      Access // ไม่ระบุ = Manage
 	List         func(ctx context.Context, q *dbgen.Queries, store ids.ID) ([]T, error)
 	// Clean ตัดช่องว่างและตรวจข้อมูลก่อนบันทึก
 	Clean                func(v *T) error
@@ -49,17 +50,25 @@ func (res Resource[T]) Register(a *App, mux *http.ServeMux) {
 		}
 		return v, nil
 	}
-	a.Handle(mux, "POST "+res.Path, Manage, func(_ http.ResponseWriter, r *http.Request, s Session) (any, error) {
+	// Public เป็นค่า 0 — กันเปิดให้คนไม่ล็อกอินแก้ได้เพราะลืมตั้ง
+	writers := res.Writers
+	if writers == Public {
+		writers = Manage
+	}
+	a.Handle(mux, "POST "+res.Path, writers, func(_ http.ResponseWriter, r *http.Request, s Session) (any, error) {
 		return save(r, s, "create", 0)
 	})
-	a.Handle(mux, "PUT "+res.Path+"/{id}", Manage, func(_ http.ResponseWriter, r *http.Request, s Session) (any, error) {
+	a.Handle(mux, "PUT "+res.Path+"/{id}", writers, func(_ http.ResponseWriter, r *http.Request, s Session) (any, error) {
 		id, err := PathID(r)
 		if err != nil {
 			return nil, err
 		}
 		return save(r, s, "update", id)
 	})
-	a.Handle(mux, "DELETE "+res.Path+"/{id}", Manage, func(_ http.ResponseWriter, r *http.Request, s Session) (any, error) {
+	if res.Delete == nil {
+		return
+	}
+	a.Handle(mux, "DELETE "+res.Path+"/{id}", writers, func(_ http.ResponseWriter, r *http.Request, s Session) (any, error) {
 		id, err := PathID(r)
 		if err != nil {
 			return nil, err

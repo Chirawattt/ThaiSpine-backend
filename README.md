@@ -11,8 +11,10 @@
 docker compose up -d --wait db
 ```
 
-```powershell
-$env:DATABASE_URL = "postgres://thaispine:thaispine@127.0.0.1:5432/thaispine?sslmode=disable"
+สร้างไฟล์ `.env` ในโฟลเดอร์นี้ (ไม่ถูก commit) — ตัวแปรที่ตั้งใน shell จะชนะค่าในไฟล์:
+
+```
+DATABASE_URL="postgres://thaispine:thaispine@127.0.0.1:5432/thaispine?sslmode=disable"
 ```
 
 ครั้งแรกเท่านั้น — สร้างร้านกับเจ้าของคนแรก (ถาม User ID, ชื่อ, อีเมล, เบอร์, รหัสผ่าน, PIN):
@@ -28,6 +30,8 @@ go run ./cmd/api
 ```
 
 หน้าเว็บ: ใน `../ThaiSpine-frontend` สั่ง `npm run dev` แล้วเปิด `http://localhost:5173` (vite ส่ง `/api` มาที่ 8081)
+
+ลองใช้ด้วยชุดตัวอย่าง (ห้อง บริการ หมอ ช่องทาง ฯลฯ — ใส่ได้เฉพาะร้านที่ยังไม่มีห้องและบริการ): `go run ./cmd/api seed`
 
 ลืมรหัสผ่าน: `go run ./cmd/api reset-password`
 

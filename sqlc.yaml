@@ -1,0 +1,28 @@
+version: "2"
+sql:
+  - engine: postgresql
+    schema: db/migrations
+    queries: db/queries
+    gen:
+      go:
+        package: dbgen
+        out: internal/dbgen
+        sql_package: pgx/v5
+        emit_json_tags: true
+        json_tags_case_style: camel
+        emit_empty_slices: true
+        emit_pointers_for_null_types: true
+        overrides:
+          - { column: "*.id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.store_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.floor_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.room_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.group_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.type_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.service_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.staff_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "sessions.user_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.created_by", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.updated_by", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "audit_log.actor_user_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "audit_log.entity_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }

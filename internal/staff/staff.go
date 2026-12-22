@@ -133,12 +133,19 @@ func Routes(a *platform.App, mux *http.ServeMux) {
 			if err != nil {
 				return err
 			}
-			return saveSkills(ctx, q, s.StoreID, id, v.ServiceIDs)
+			if err := saveSkills(ctx, q, s.StoreID, id, v.ServiceIDs); err != nil {
+				return err
+			}
+			return platform.CheckBookings(ctx, q, s.StoreID)
 		},
 		Delete: func(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids.ID) error {
 			return platform.Affected(q.DeleteStaff(ctx, dbgen.DeleteStaffParams{ID: id, StoreID: s.StoreID}))
 		},
 		SaveErrs: platform.Constraints{"staff_type_fk": "เลือกประเภทหมอนวด", "staff_nickname_key": "มีหมอชื่อเล่นนี้แล้ว", "staff_skills_service_fk": "ไม่พบบริการที่เลือก"},
+		DeleteErrs: platform.Constraints{
+			"order_items_staff_fk": "หมอคนนี้มีประวัติงานแล้ว ลบไม่ได้ — ย้ายไปพักงานแทน",
+			"attendance_staff_fk":  "หมอคนนี้มีประวัติเข้างานแล้ว ลบไม่ได้ — ย้ายไปพักงานแทน",
+		},
 	}.Register(a, mux)
 
 	commissionRoutes(a, mux)

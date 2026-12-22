@@ -4,6 +4,8 @@ package server
 import (
 	"net/http"
 
+	"thaispine/internal/booking"
+	"thaispine/internal/cashier"
 	"thaispine/internal/catalog"
 	"thaispine/internal/customer"
 	"thaispine/internal/identity"
@@ -24,5 +26,7 @@ func New(a *platform.App) http.Handler {
 	catalog.Routes(a, mux)
 	staff.Routes(a, mux)
 	customer.Routes(a, mux)
+	booking.Routes(a, mux)
+	cashier.Routes(a, mux)
 	return http.NewCrossOriginProtection().Handler(mux)
 }

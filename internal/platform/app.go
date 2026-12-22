@@ -71,6 +71,7 @@ var (
 	ErrUnauthorized = &Error{http.StatusUnauthorized, "UNAUTHORIZED", "กรุณาเข้าสู่ระบบ"}
 	ErrForbidden    = &Error{http.StatusForbidden, "FORBIDDEN", "ไม่มีสิทธิ์ทำรายการนี้"}
 	ErrNotFound     = &Error{http.StatusNotFound, "NOT_FOUND", "ไม่พบข้อมูล"}
+	ErrNoShift      = &Error{http.StatusConflict, "NO_OPEN_SHIFT", "ยังไม่ได้เปิดกะ เปิดกะก่อนทำรายการเงิน"}
 )
 
 // Constraints: ชื่อ constraint ใน DB → ข้อความที่บอกผู้ใช้

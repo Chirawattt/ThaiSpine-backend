@@ -161,12 +161,16 @@ func Routes(a *platform.App, mux *http.ServeMux) {
 			if err != nil {
 				return err
 			}
-			return saveVariants(ctx, q, s.StoreID, id, v.Variants)
+			if err := saveVariants(ctx, q, s.StoreID, id, v.Variants); err != nil {
+				return err
+			}
+			return platform.CheckBookings(ctx, q, s.StoreID)
 		},
 		Delete: func(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids.ID) error {
 			return platform.Affected(q.DeleteService(ctx, dbgen.DeleteServiceParams{ID: id, StoreID: s.StoreID}))
 		},
-		SaveErrs: platform.Constraints{"services_group_fk": "เลือกกลุ่ม"},
+		SaveErrs:   platform.Constraints{"services_group_fk": "เลือกกลุ่ม", "order_items_variant_fk": "มีออเดอร์ใช้ช่วงเวลาที่ลบอยู่ ลบไม่ได้ — ปิดใช้งานบริการแทน"},
+		DeleteErrs: platform.Constraints{"order_items_variant_fk": "มีออเดอร์ใช้บริการนี้แล้ว ลบไม่ได้ — ปิดใช้งานแทน"},
 	}.Register(a, mux)
 
 	addonRoutes(a, mux)

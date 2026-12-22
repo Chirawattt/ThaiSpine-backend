@@ -2,7 +2,7 @@
 
 สถานะ: **อนุมัติแล้ว** — คำตอบข้อ 5: (1) ปิดชั่วคราวได้ (2) ยกเลิก/คืนเงินทำทีหลัง (3) เลขใบเสร็จแยก (4) ใส่ชุดตัวอย่างก่อน เจ้าของร้านกรอกข้อมูลจริงเอง
 
-ความคืบหน้า: ช่วง A เสร็จแล้ว (หน้าตั้งค่าและลูกค้าใช้ API, บริการเสริม, คำสั่ง `seed`, `.env`) · ต่อไปช่วง B (เข้างาน จอง ตารางคิว)
+ความคืบหน้า: ช่วง A เสร็จแล้ว (หน้าตั้งค่าและลูกค้าใช้ API, บริการเสริม, คำสั่ง `seed`, `.env`) · ช่วง B เสร็จแล้ว (เข้างาน จอง ตารางคิวใช้ API) · ช่วง C เสร็จแล้ว (กะแคชเชียร์ รับเงิน ใบเสร็จใช้ API) — จบเฟส 1
 
 ## 0. ข้อที่ต้องรู้ก่อน
 
@@ -67,11 +67,17 @@
 
 ราคา ชื่อบริการเสริม และค่ามือเสริมเก็บสำเนา ณ ตอนจอง แก้ในตั้งค่าทีหลังไม่กระทบออเดอร์เก่า
 
+ค้างไว้เฟสถัดไป:
+
+- **ยกเลิกการรับเงิน/คืนเงินยังไม่มี** ต้องทำก่อนใช้จริง
+- หน้าค่ามือยังคิดจากอัตราปัจจุบัน และ "เคลียร์ค่ามือ" ยังอยู่ในหน่วยความจำ (รีเฟรชแล้วหาย) — ค่ามือ ณ ตอนจ่ายครบเก็บไว้ที่ `order_items.commission` แล้ว (เฉพาะค่าบริการ บริการเสริมอยู่ที่ `order_item_addons.commission`)
+- แถว `attendance` ของวันก่อนอาจไม่มี `ended_at` (ไม่ได้กดเลิกงาน) ตอนคิดประกันมือให้ยึด `work_date`
+
 ## 4. Endpoint ใหม่ (`/api/v1`)
 
 - A: `GET|POST /addons /customers /nationalities /occupations`, `PUT|DELETE …/{id}`, `POST /customers/{id}/notes`
-- B: `GET /attendance`, `PUT /attendance` (รายชื่อหมอที่เข้างานเรียงตามคิว), `GET /orders?from=`, `POST /orders`, `POST /orders/{id}/status`, `PUT /orders/{id}/items/{itemId}` (ย้าย), `PUT /orders/{id}/items/{itemId}/addons`
-- C: `GET /cashier`, `POST /cashier/open|close|entries`, `POST /orders/{id}/payments`
+- B: `GET /attendance`, `POST /attendance` (เริ่มงาน), `DELETE /attendance/{staffId}` (เลิกงาน), `PUT /attendance` (เรียงคิวอย่างเดียว — เครื่องที่ข้อมูลเก่าจะได้ไม่เลิกงานคนอื่น), `GET /orders?from=`, `POST /orders`, `POST /orders/{id}/status`, `PUT /orders/{id}/items/{itemId}` (ย้าย), `PUT /orders/{id}/items/{itemId}/addons`
+- C: `GET /cashier` (กะที่เปิดอยู่ + ยอดปิดครั้งก่อน), `GET /cashier/shifts` (ประวัติกะ), `POST /cashier/open|close|entries`, `POST /orders/{id}/payments` (ส่งยอดค้างที่หน้าจอเห็นมาด้วย ไม่ตรง = 409 กันรับเงินซ้ำ)
 
 สิทธิ์: จอง รับเงิน เปิด/ปิดกะ ลูกค้า เข้างาน = ทุกคนที่ล็อกอิน; ข้อมูลหลัก = เจ้าของ/ผู้จัดการ
 

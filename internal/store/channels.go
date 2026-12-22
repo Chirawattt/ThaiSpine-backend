@@ -80,7 +80,8 @@ func channels() platform.Resource[dbgen.ListChannelsRow] {
 			}
 			return platform.Affected(q.DeleteChannel(ctx, dbgen.DeleteChannelParams{ID: id, StoreID: s.StoreID}))
 		},
-		SaveErrs: platform.Constraints{"channels_name_key": "มีช่องทางชื่อนี้แล้ว"},
+		SaveErrs:   platform.Constraints{"channels_name_key": "มีช่องทางชื่อนี้แล้ว"},
+		DeleteErrs: platform.Constraints{"orders_channel_fk": "มีออเดอร์ใช้ช่องทางนี้อยู่ ลบไม่ได้ — ปิดใช้งานแทน"},
 	}
 }
 
@@ -139,6 +140,7 @@ func payChannels() platform.Resource[dbgen.ListPayChannelsRow] {
 		Delete: func(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids.ID) error {
 			return platform.Affected(q.DeletePayChannel(ctx, dbgen.DeletePayChannelParams{ID: id, StoreID: s.StoreID}))
 		},
-		SaveErrs: platform.Constraints{"pay_channels_name_key": "มีช่องทางชื่อนี้แล้ว", "pay_channels_account_key": "มีบัญชีเลขที่นี้แล้ว"},
+		SaveErrs:   platform.Constraints{"pay_channels_name_key": "มีช่องทางชื่อนี้แล้ว", "pay_channels_account_key": "มีบัญชีเลขที่นี้แล้ว"},
+		DeleteErrs: platform.Constraints{"payments_channel_fk": "มีการรับเงินผ่านช่องทางนี้แล้ว ลบไม่ได้ — ปิดใช้งานแทน"},
 	}
 }

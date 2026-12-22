@@ -36,6 +36,18 @@ type AddonOption struct {
 	Sort       int32  `json:"sort"`
 }
 
+type Attendance struct {
+	ID        ids.ID             `json:"id"`
+	StoreID   ids.ID             `json:"storeId"`
+	StaffID   ids.ID             `json:"staffId"`
+	WorkDate  pgtype.Date        `json:"workDate"`
+	QueuePos  int32              `json:"queuePos"`
+	StartedAt pgtype.Timestamptz `json:"startedAt"`
+	StartedBy int64              `json:"startedBy"`
+	EndedAt   pgtype.Timestamptz `json:"endedAt"`
+	EndedBy   *int64             `json:"endedBy"`
+}
+
 type AuditLog struct {
 	ID          ids.ID             `json:"id"`
 	StoreID     ids.ID             `json:"storeId"`
@@ -59,6 +71,34 @@ type Bed struct {
 	CreatedBy ids.ID             `json:"createdBy"`
 	UpdatedAt pgtype.Timestamptz `json:"updatedAt"`
 	UpdatedBy ids.ID             `json:"updatedBy"`
+}
+
+type CashEntry struct {
+	ID        ids.ID             `json:"id"`
+	StoreID   ids.ID             `json:"storeId"`
+	ShiftID   ids.ID             `json:"shiftId"`
+	Kind      string             `json:"kind"`
+	Category  string             `json:"category"`
+	Amount    int64              `json:"amount"`
+	Note      string             `json:"note"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+	CreatedBy ids.ID             `json:"createdBy"`
+}
+
+type CashierShift struct {
+	ID            ids.ID             `json:"id"`
+	StoreID       ids.ID             `json:"storeId"`
+	ShiftNo       string             `json:"shiftNo"`
+	BusinessDate  pgtype.Date        `json:"businessDate"`
+	OpenedAt      pgtype.Timestamptz `json:"openedAt"`
+	OpenedBy      int64              `json:"openedBy"`
+	OpenCounted   int64              `json:"openCounted"`
+	OpenNote      string             `json:"openNote"`
+	ClosedAt      pgtype.Timestamptz `json:"closedAt"`
+	ClosedBy      *int64             `json:"closedBy"`
+	CloseExpected *int64             `json:"closeExpected"`
+	CloseCounted  *int64             `json:"closeCounted"`
+	CloseNote     string             `json:"closeNote"`
 }
 
 type Channel struct {
@@ -144,6 +184,62 @@ type Floor struct {
 	UpdatedBy ids.ID             `json:"updatedBy"`
 }
 
+type Order struct {
+	ID           ids.ID             `json:"id"`
+	StoreID      ids.ID             `json:"storeId"`
+	OrderNo      string             `json:"orderNo"`
+	BusinessDate pgtype.Date        `json:"businessDate"`
+	ChannelID    ids.ID             `json:"channelId"`
+	AgencyRef    string             `json:"agencyRef"`
+	Phone        string             `json:"phone"`
+	Note         string             `json:"note"`
+	Status       string             `json:"status"`
+	CancelReason string             `json:"cancelReason"`
+	CreatedAt    pgtype.Timestamptz `json:"createdAt"`
+	CreatedBy    ids.ID             `json:"createdBy"`
+	UpdatedAt    pgtype.Timestamptz `json:"updatedAt"`
+	UpdatedBy    ids.ID             `json:"updatedBy"`
+	Tip          int64              `json:"tip"`
+	PayNote      string             `json:"payNote"`
+	ReceiptNo    *string            `json:"receiptNo"`
+}
+
+type OrderGuest struct {
+	ID         ids.ID `json:"id"`
+	StoreID    ids.ID `json:"storeId"`
+	OrderID    ids.ID `json:"orderId"`
+	CustomerID ids.ID `json:"customerId"`
+	Name       string `json:"name"`
+}
+
+type OrderItem struct {
+	ID           ids.ID      `json:"id"`
+	StoreID      ids.ID      `json:"storeId"`
+	OrderID      ids.ID      `json:"orderId"`
+	GuestID      ids.ID      `json:"guestId"`
+	ServiceID    ids.ID      `json:"serviceId"`
+	DurationMin  int32       `json:"durationMin"`
+	Price        int64       `json:"price"`
+	BusinessDate pgtype.Date `json:"businessDate"`
+	StartMin     int32       `json:"startMin"`
+	StaffID      ids.ID      `json:"staffId"`
+	BedID        ids.ID      `json:"bedId"`
+	IsRequest    bool        `json:"isRequest"`
+	Live         bool        `json:"live"`
+	Commission   *int64      `json:"commission"`
+}
+
+type OrderItemAddon struct {
+	ID         ids.ID `json:"id"`
+	StoreID    ids.ID `json:"storeId"`
+	ItemID     ids.ID `json:"itemId"`
+	AddonID    ids.ID `json:"addonId"`
+	OptionID   ids.ID `json:"optionId"`
+	Name       string `json:"name"`
+	Price      int64  `json:"price"`
+	Commission int64  `json:"commission"`
+}
+
 type PayChannel struct {
 	ID          ids.ID             `json:"id"`
 	StoreID     ids.ID             `json:"storeId"`
@@ -159,6 +255,19 @@ type PayChannel struct {
 	CreatedBy   ids.ID             `json:"createdBy"`
 	UpdatedAt   pgtype.Timestamptz `json:"updatedAt"`
 	UpdatedBy   ids.ID             `json:"updatedBy"`
+}
+
+type Payment struct {
+	ID         ids.ID             `json:"id"`
+	StoreID    ids.ID             `json:"storeId"`
+	OrderID    ids.ID             `json:"orderId"`
+	ShiftID    ids.ID             `json:"shiftId"`
+	Method     string             `json:"method"`
+	ChannelID  ids.ID             `json:"channelId"`
+	Amount     int64              `json:"amount"`
+	PaidAt     pgtype.Timestamptz `json:"paidAt"`
+	RecordedAt pgtype.Timestamptz `json:"recordedAt"`
+	CreatedBy  ids.ID             `json:"createdBy"`
 }
 
 type Room struct {

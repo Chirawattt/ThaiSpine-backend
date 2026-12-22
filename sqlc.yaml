@@ -25,6 +25,13 @@ sql:
           - { column: "*.customer_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
           - { column: "*.nationality_id", nullable: true, go_type: { import: "thaispine/internal/platform/ids", type: "ID", pointer: true } }
           - { column: "*.occupation_id", nullable: true, go_type: { import: "thaispine/internal/platform/ids", type: "ID", pointer: true } }
+          - { column: "*.order_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.guest_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.item_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.channel_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.bed_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.option_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
+          - { column: "*.shift_id", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
           - { column: "sessions.user_id",go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
           - { column: "*.created_by", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }
           - { column: "*.updated_by", go_type: { import: "thaispine/internal/platform/ids", type: "ID" } }

@@ -130,8 +130,7 @@ func create(ctx context.Context, q *dbgen.Queries, s platform.Session, v *Custom
 	if err != nil {
 		return 0, err
 	}
-	bangkok := time.FixedZone("ICT", 7*3600)
-	code := time.Now().In(bangkok).Format("2006") + leftPad(n, 4)
+	code := time.Now().In(platform.Bangkok).Format("2006") + leftPad(n, 4)
 	id, err := q.CreateCustomer(ctx, dbgen.CreateCustomerParams{StoreID: s.StoreID, MemberCode: code, Nickname: v.Nickname, Phone: v.Phone,
 		FirstName: v.FirstName, LastName: v.LastName, Gender: v.Gender, AgeRange: v.AgeRange, NationalityID: nationality, OccupationID: occupation,
 		Birthday: v.Birthday, Email: v.Email, TaxID: v.TaxID, Address: v.Address, LineID: v.LineID, Actor: s.UserID})

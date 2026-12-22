@@ -41,3 +41,11 @@ func Phone9to10(s string) error {
 	}
 	return nil
 }
+
+// Money: จำนวนเงิน (สตางค์) ต้องไม่ติดลบและไม่เกินพันล้านบาท
+func Money(satang int64) error {
+	if satang < 0 || satang > 100_000_000_000 {
+		return Invalid("จำนวนเงินไม่ถูกต้อง")
+	}
+	return nil
+}

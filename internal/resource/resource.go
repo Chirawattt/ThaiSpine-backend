@@ -27,7 +27,10 @@ func Routes(a *platform.App, mux *http.ServeMux) {
 			return q.CreateFloor(ctx, dbgen.CreateFloorParams{StoreID: s.StoreID, Name: f.Name, Active: f.Active, Actor: s.UserID})
 		},
 		Update: func(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids.ID, f *dbgen.ListFloorsRow) error {
-			return platform.Affected(q.UpdateFloor(ctx, dbgen.UpdateFloorParams{ID: id, StoreID: s.StoreID, Name: f.Name, Active: f.Active, Actor: s.UserID}))
+			if err := platform.Affected(q.UpdateFloor(ctx, dbgen.UpdateFloorParams{ID: id, StoreID: s.StoreID, Name: f.Name, Active: f.Active, Actor: s.UserID})); err != nil {
+				return err
+			}
+			return platform.CheckBookings(ctx, q, s.StoreID)
 		},
 		Delete: func(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids.ID) error {
 			return platform.Affected(q.DeleteFloor(ctx, dbgen.DeleteFloorParams{ID: id, StoreID: s.StoreID}))
@@ -55,7 +58,10 @@ func Routes(a *platform.App, mux *http.ServeMux) {
 			return q.CreateRoom(ctx, dbgen.CreateRoomParams{StoreID: s.StoreID, FloorID: r.FloorID, Name: r.Name, Code: r.Code, Color: r.Color, Private: r.Private, Active: r.Active, Actor: s.UserID})
 		},
 		Update: func(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids.ID, r *dbgen.ListRoomsRow) error {
-			return platform.Affected(q.UpdateRoom(ctx, dbgen.UpdateRoomParams{ID: id, StoreID: s.StoreID, FloorID: r.FloorID, Name: r.Name, Code: r.Code, Color: r.Color, Private: r.Private, Active: r.Active, Actor: s.UserID}))
+			if err := platform.Affected(q.UpdateRoom(ctx, dbgen.UpdateRoomParams{ID: id, StoreID: s.StoreID, FloorID: r.FloorID, Name: r.Name, Code: r.Code, Color: r.Color, Private: r.Private, Active: r.Active, Actor: s.UserID})); err != nil {
+				return err
+			}
+			return platform.CheckBookings(ctx, q, s.StoreID)
 		},
 		Delete: func(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids.ID) error {
 			return platform.Affected(q.DeleteRoom(ctx, dbgen.DeleteRoomParams{ID: id, StoreID: s.StoreID}))
@@ -83,11 +89,15 @@ func Routes(a *platform.App, mux *http.ServeMux) {
 			return q.CreateBed(ctx, dbgen.CreateBedParams{StoreID: s.StoreID, RoomID: b.RoomID, Name: b.Name, Code: b.Code, Kind: b.Kind, Active: b.Active, Actor: s.UserID})
 		},
 		Update: func(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids.ID, b *dbgen.ListBedsRow) error {
-			return platform.Affected(q.UpdateBed(ctx, dbgen.UpdateBedParams{ID: id, StoreID: s.StoreID, RoomID: b.RoomID, Name: b.Name, Code: b.Code, Kind: b.Kind, Active: b.Active, Actor: s.UserID}))
+			if err := platform.Affected(q.UpdateBed(ctx, dbgen.UpdateBedParams{ID: id, StoreID: s.StoreID, RoomID: b.RoomID, Name: b.Name, Code: b.Code, Kind: b.Kind, Active: b.Active, Actor: s.UserID})); err != nil {
+				return err
+			}
+			return platform.CheckBookings(ctx, q, s.StoreID)
 		},
 		Delete: func(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids.ID) error {
 			return platform.Affected(q.DeleteBed(ctx, dbgen.DeleteBedParams{ID: id, StoreID: s.StoreID}))
 		},
-		SaveErrs: platform.Constraints{"beds_room_fk": "เลือกห้อง", "beds_name_key": "มีเตียงชื่อนี้แล้ว", "beds_code_key": "รหัสย่อเตียงนี้ถูกใช้แล้ว"},
+		SaveErrs:   platform.Constraints{"beds_room_fk": "เลือกห้อง", "beds_name_key": "มีเตียงชื่อนี้แล้ว", "beds_code_key": "รหัสย่อเตียงนี้ถูกใช้แล้ว"},
+		DeleteErrs: platform.Constraints{"order_items_bed_fk": "เตียงนี้เคยมีออเดอร์แล้ว ลบไม่ได้ — ปิดใช้งานแทน"},
 	}.Register(a, mux)
 }

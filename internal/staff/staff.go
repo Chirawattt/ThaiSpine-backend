@@ -145,6 +145,7 @@ func Routes(a *platform.App, mux *http.ServeMux) {
 		DeleteErrs: platform.Constraints{
 			"order_items_staff_fk": "หมอคนนี้มีประวัติงานแล้ว ลบไม่ได้ — ย้ายไปพักงานแทน",
 			"attendance_staff_fk":  "หมอคนนี้มีประวัติเข้างานแล้ว ลบไม่ได้ — ย้ายไปพักงานแทน",
+			"wage_clears_staff_fk": "หมอคนนี้มีประวัติค่ามือแล้ว ลบไม่ได้ — ย้ายไปพักงานแทน",
 		},
 	}.Register(a, mux)
 

@@ -386,6 +386,14 @@ func setStatus(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids
 	if !slices.Contains(statusFrom[status], o.Status) {
 		return platform.Conflict("เปลี่ยนสถานะไม่ได้ สถานะออเดอร์อาจเปลี่ยนไปแล้ว")
 	}
+	// งานที่เริ่มแล้วย้ายหมอจากหน้าจอไม่ได้ ไม่ระบุตอนนี้ = ไม่มีใครได้ค่ามือ
+	if status == "in_service" {
+		if n, err := q.CountUnassigned(ctx, dbgen.CountUnassignedParams{OrderID: id, StoreID: s.StoreID}); err != nil {
+			return err
+		} else if n > 0 {
+			return platform.Conflict("ระบุหมอก่อนเริ่มบริการ")
+		}
+	}
 	live := status != "cancelled" && status != "no_show"
 	if !live {
 		if paid, err := hasMoney(ctx, q, s.StoreID, id, o.ReceiptNo); err != nil {
@@ -396,6 +404,11 @@ func setStatus(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids
 	}
 	if err := q.SetOrderStatus(ctx, dbgen.SetOrderStatusParams{ID: id, StoreID: s.StoreID, Status: status, CancelReason: reason, Actor: s.UserID}); err != nil {
 		return err
+	}
+	if status == "in_service" {
+		if err := q.SnapshotCommission(ctx, dbgen.SnapshotCommissionParams{OrderID: id, StoreID: s.StoreID}); err != nil {
+			return err
+		}
 	}
 	return q.SetOrderLive(ctx, dbgen.SetOrderLiveParams{OrderID: id, StoreID: s.StoreID, Live: live})
 }
@@ -483,8 +496,8 @@ func moveItem(ctx context.Context, q *dbgen.Queries, store, order, item ids.ID, 
 	}
 	err = q.MoveOrderItem(ctx, dbgen.MoveOrderItemParams{ID: item, StoreID: store, StartMin: in.Start, Staff: int64(in.StaffID), Bed: int64(in.BedID),
 		IsRequest: request && in.StaffID != 0})
-	if err == nil && changed && o.ReceiptNo != "" {
-		// จ่ายครบแล้วเปลี่ยนหมอ: ค่ามือต้องเป็นของหมอคนใหม่
+	if err == nil && changed && (o.ReceiptNo != "" || o.Status == "in_service" || o.Status == "completed") {
+		// งานที่นับค่ามือแล้วเปลี่ยนหมอ: ค่ามือต้องเป็นของหมอคนใหม่
 		err = q.SnapshotCommission(ctx, dbgen.SnapshotCommissionParams{OrderID: order, StoreID: store, OnlyID: int64(item)})
 	}
 	return busy(err, staff, bed, in.Start, old.DurationMin)
@@ -618,5 +631,6 @@ func orderRoutes(a *platform.App, mux *http.ServeMux) {
 func Routes(a *platform.App, mux *http.ServeMux) {
 	orderRoutes(a, mux)
 	attendanceRoutes(a, mux)
+	wageRoutes(a, mux)
 	paymentRoutes(a, mux)
 }

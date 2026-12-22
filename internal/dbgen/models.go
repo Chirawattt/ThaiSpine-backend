@@ -46,6 +46,7 @@ type Attendance struct {
 	StartedBy int64              `json:"startedBy"`
 	EndedAt   pgtype.Timestamptz `json:"endedAt"`
 	EndedBy   *int64             `json:"endedBy"`
+	Guarantee int64              `json:"guarantee"`
 }
 
 type AuditLog struct {
@@ -227,6 +228,7 @@ type OrderItem struct {
 	IsRequest    bool        `json:"isRequest"`
 	Live         bool        `json:"live"`
 	Commission   *int64      `json:"commission"`
+	RequestFee   *int64      `json:"requestFee"`
 }
 
 type OrderItemAddon struct {
@@ -427,4 +429,22 @@ type User struct {
 	CreatedBy           ids.ID             `json:"createdBy"`
 	UpdatedAt           pgtype.Timestamptz `json:"updatedAt"`
 	UpdatedBy           ids.ID             `json:"updatedBy"`
+}
+
+type WageClear struct {
+	ID        ids.ID             `json:"id"`
+	StoreID   ids.ID             `json:"storeId"`
+	StaffID   ids.ID             `json:"staffId"`
+	UntilDate pgtype.Date        `json:"untilDate"`
+	Total     int64              `json:"total"`
+	ClearedAt pgtype.Timestamptz `json:"clearedAt"`
+	ClearedBy int64              `json:"clearedBy"`
+	VoidedAt  pgtype.Timestamptz `json:"voidedAt"`
+	VoidedBy  *int64             `json:"voidedBy"`
+}
+
+type WageClearDay struct {
+	ClearID  ids.ID      `json:"clearId"`
+	WorkDate pgtype.Date `json:"workDate"`
+	Amount   int64       `json:"amount"`
 }

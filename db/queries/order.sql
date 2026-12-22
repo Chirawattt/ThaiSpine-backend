@@ -4,10 +4,14 @@ WHERE store_id = @store_id AND work_date = (@work_date::text)::date AND ended_at
 ORDER BY queue_pos, started_at, id;
 
 -- name: StartWork :exec
-INSERT INTO attendance (store_id, staff_id, work_date, queue_pos, started_by)
+INSERT INTO attendance (store_id, staff_id, work_date, queue_pos, started_by, guarantee)
 VALUES (@store_id, @staff_id, (@work_date::text)::date,
   (SELECT coalesce(max(a.queue_pos), 0) + 1 FROM attendance a WHERE a.store_id = @store_id AND a.work_date = (@work_date::text)::date),
-  @actor)
+  @actor,
+  -- the guarantee of a day is fixed by its first clock-in
+  coalesce(
+    (SELECT a.guarantee FROM attendance a WHERE a.store_id = @store_id AND a.staff_id = @staff_id AND a.work_date = (@work_date::text)::date ORDER BY a.id LIMIT 1),
+    (SELECT t.guarantee FROM staff s JOIN staff_types t ON t.id = s.type_id WHERE s.id = @staff_id), 0))
 ON CONFLICT (staff_id, work_date) WHERE ended_at IS NULL DO NOTHING;
 
 -- name: EndWork :exec
@@ -77,8 +81,14 @@ SELECT service_id, duration_min, start_min, coalesce(staff_id, 0)::bigint AS sta
 FROM order_items WHERE id = @id AND order_id = @order_id AND store_id = @store_id;
 
 -- name: MoveOrderItem :exec
-UPDATE order_items SET start_min = @start_min, staff_id = nullif(@staff::bigint, 0), bed_id = nullif(@bed::bigint, 0), is_request = @is_request
+-- a different therapist drops the frozen rates; SnapshotCommission takes the new ones
+UPDATE order_items SET start_min = @start_min, staff_id = nullif(@staff::bigint, 0), bed_id = nullif(@bed::bigint, 0), is_request = @is_request,
+  commission = CASE WHEN staff_id IS NOT DISTINCT FROM nullif(@staff::bigint, 0) THEN commission END,
+  request_fee = CASE WHEN staff_id IS NOT DISTINCT FROM nullif(@staff::bigint, 0) THEN request_fee END
 WHERE id = @id AND store_id = @store_id;
+
+-- name: CountUnassigned :one
+SELECT count(*) FROM order_items WHERE order_id = @order_id AND store_id = @store_id AND staff_id IS NULL;
 
 -- name: SetOrderStatus :exec
 UPDATE orders SET status = @status, cancel_reason = @cancel_reason, updated_at = now(), updated_by = @actor
@@ -165,16 +175,19 @@ SELECT method, active, name FROM pay_channels WHERE id = @id AND store_id = @sto
 SELECT EXISTS (SELECT 1 FROM pay_channels WHERE store_id = @store_id AND method = 'card' AND active)::bool;
 
 -- name: SnapshotCommission :exec
-UPDATE order_items i SET commission = coalesce(
-  (SELECT r.amount FROM commission_rates r
-   JOIN stores st ON st.id = r.store_id
-   LEFT JOIN staff f ON f.id = i.staff_id
-   WHERE r.variant_id = v.id AND (
-     (st.commission_mode = 'type' AND r.staff_type_id = f.type_id)
-     OR (st.commission_mode = 'staff' AND r.staff_id = i.staff_id))),
-  v.commission)
+-- freeze the rates of a job the first time it counts; values already frozen stay
+UPDATE order_items i SET
+  commission = coalesce(i.commission,
+    (SELECT r.amount FROM commission_rates r
+     JOIN stores st ON st.id = r.store_id
+     LEFT JOIN staff f ON f.id = i.staff_id
+     WHERE r.variant_id = v.id AND (
+       (st.commission_mode = 'type' AND r.staff_type_id = f.type_id)
+       OR (st.commission_mode = 'staff' AND r.staff_id = i.staff_id))),
+    v.commission),
+  request_fee = coalesce(i.request_fee, (SELECT t.request_fee FROM staff f JOIN staff_types t ON t.id = f.type_id WHERE f.id = i.staff_id))
 FROM service_variants v
-WHERE v.service_id = i.service_id AND v.duration_min = i.duration_min
+WHERE v.service_id = i.service_id AND v.duration_min = i.duration_min AND i.staff_id IS NOT NULL
   AND i.order_id = @order_id AND i.store_id = @store_id AND (@only_id::bigint = 0 OR i.id = @only_id::bigint);
 
 -- name: ReversePayments :many

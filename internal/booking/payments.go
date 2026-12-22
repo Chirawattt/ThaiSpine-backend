@@ -32,7 +32,7 @@ type payRequest struct {
 
 var errAmount = platform.Invalid("ยอดรับเงินไม่ตรงกับยอดที่ต้องชำระ")
 
-// hasMoney: ออเดอร์ที่รับเงินแล้วยกเลิกหรือแก้ยอดไม่ได้ (ยังไม่มีการคืนเงิน)
+// hasMoney: ออเดอร์ที่มีเงินรับอยู่ยกเลิกหรือแก้ยอดไม่ได้ ต้องคืนเงินก่อน
 func hasMoney(ctx context.Context, q *dbgen.Queries, store, order ids.ID, receiptNo string) (bool, error) {
 	paid, err := q.SumPayments(ctx, dbgen.SumPaymentsParams{OrderID: order, StoreID: store})
 	return paid > 0 || receiptNo != "", err
@@ -194,19 +194,89 @@ func checkPayChannel(ctx context.Context, q *dbgen.Queries, store ids.ID, method
 	return nil
 }
 
-func paymentRoutes(a *platform.App, mux *http.ServeMux) {
-	a.Handle(mux, "POST /api/v1/orders/{id}/payments", platform.LoggedIn, func(_ http.ResponseWriter, r *http.Request, s platform.Session) (any, error) {
+type refundRequest struct {
+	// ยอดรับสุทธิ (รวมทิป) ที่หน้าจอแสดงตอนกดยืนยัน
+	Paid   int64  `json:"paid"`
+	Reason string `json:"reason"`
+}
+
+// refundOrder คืนเงินทั้งออเดอร์: กลับรายการรับเงิน เงินสดและทิปในลิ้นชัก และยกเลิกใบเสร็จ
+// ออเดอร์กลับเป็นไม่มีเงินรับ จึงรับใหม่หรือยกเลิกต่อได้
+func refundOrder(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids.ID, in refundRequest) error {
+	if err := platform.Required(&in.Reason, "ใส่เหตุผลที่คืนเงิน"); err != nil {
+		return err
+	}
+	o, err := q.LockOrder(ctx, dbgen.LockOrderParams{ID: id, StoreID: s.StoreID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return platform.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	shift, err := cashier.Lock(ctx, q, s.StoreID)
+	if err != nil {
+		return err
+	}
+	paid, err := q.SumPayments(ctx, dbgen.SumPaymentsParams{OrderID: id, StoreID: s.StoreID})
+	if err != nil {
+		return err
+	}
+	switch {
+	case paid == 0 && o.ReceiptNo == "":
+		return platform.Conflict("ออเดอร์นี้ยังไม่ได้รับเงิน")
+	case in.Paid != paid:
+		return platform.Conflict("ยอดของออเดอร์เปลี่ยนไปแล้ว ตรวจยอดแล้วลองอีกครั้ง")
+	}
+
+	rows, err := q.ReversePayments(ctx, dbgen.ReversePaymentsParams{StoreID: s.StoreID, OrderID: id, ShiftID: int64(shift.ID), Actor: int64(s.UserID)})
+	if err != nil {
+		return err
+	}
+	var cash int64 // ติดลบ
+	for _, p := range rows {
+		if p.Method == "cash" {
+			cash += p.Amount
+		}
+	}
+	have, err := cashier.Drawer(ctx, q, s.StoreID, shift)
+	if err != nil {
+		return err
+	}
+	if have+cash+o.Tip < 0 {
+		return platform.Conflict("เงินในลิ้นชักไม่พอคืน นำเงินเข้าก่อน")
+	}
+	entry := func(kind, category string, amount int64, note string) error {
+		if amount == 0 {
+			return nil
+		}
+		return q.AddCashEntry(ctx, dbgen.AddCashEntryParams{StoreID: s.StoreID, ShiftID: shift.ID, Kind: kind, Category: category, Amount: amount, Note: note, Actor: s.UserID})
+	}
+	if err := entry("refund", "คืนเงิน", cash, "#"+o.OrderNo); err != nil {
+		return err
+	}
+	if err := entry("tip", "ทิปหมอ", o.Tip, "คืนทิป #"+o.OrderNo); err != nil {
+		return err
+	}
+	if err := q.AddRefund(ctx, dbgen.AddRefundParams{StoreID: s.StoreID, OrderID: id, ReceiptNo: o.ReceiptNo, Amount: paid, Reason: in.Reason, Actor: s.UserID}); err != nil {
+		return err
+	}
+	return q.SettleOrder(ctx, dbgen.SettleOrderParams{ID: id, StoreID: s.StoreID, Tip: -o.Tip, PayNote: o.PayNote, ReceiptNo: "", Actor: s.UserID})
+}
+
+// moneyRoute: POST ที่เปลี่ยนเงินของออเดอร์ แล้วตอบออเดอร์หลังเปลี่ยน
+func moneyRoute[T any](a *platform.App, mux *http.ServeMux, path, action string, access platform.Access, run func(context.Context, *dbgen.Queries, platform.Session, ids.ID, T) error) {
+	a.Handle(mux, "POST /api/v1/orders/{id}/"+path, access, func(_ http.ResponseWriter, r *http.Request, s platform.Session) (any, error) {
 		id, err := platform.PathID(r)
 		if err != nil {
 			return nil, err
 		}
-		var in payRequest
+		var in T
 		if err := platform.Decode(r, &in); err != nil {
 			return nil, err
 		}
 		var after []Order
-		err = a.Write(r.Context(), s, "order", "pay", func(q *dbgen.Queries) (ids.ID, any, error) {
-			err := payOrder(r.Context(), q, s, id, in)
+		err = a.Write(r.Context(), s, "order", action, func(q *dbgen.Queries) (ids.ID, any, error) {
+			err := run(r.Context(), q, s, id, in)
 			if err == nil {
 				after, err = load(r.Context(), q, s.StoreID, "0001-01-01", id)
 			}
@@ -217,4 +287,9 @@ func paymentRoutes(a *platform.App, mux *http.ServeMux) {
 		}
 		return after[0], nil
 	})
+}
+
+func paymentRoutes(a *platform.App, mux *http.ServeMux) {
+	moneyRoute(a, mux, "payments", "pay", platform.LoggedIn, payOrder)
+	moneyRoute(a, mux, "refund", "refund", platform.Manage, refundOrder)
 }

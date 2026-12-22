@@ -37,6 +37,16 @@ type Order struct {
 	ReceiptNo    string    `json:"receiptNo,omitempty"`
 	Note         string    `json:"note,omitempty"`
 	CancelReason string    `json:"cancelReason,omitempty"`
+	Refunds      []Refund  `json:"refunds,omitempty"`
+}
+
+type Refund struct {
+	ID        ids.ID `json:"id"`
+	ReceiptNo string `json:"receiptNo,omitempty"`
+	Amount    int64  `json:"amount"`
+	Reason    string `json:"reason"`
+	Date      string `json:"date"`
+	At        int32  `json:"at"`
 }
 
 type Payment struct {
@@ -138,6 +148,15 @@ func load(ctx context.Context, q *dbgen.Queries, store ids.ID, from string, only
 		return nil, err
 	}
 
+	refunds, err := q.ListRefunds(ctx, dbgen.ListRefundsParams{StoreID: store, FromDate: from, OnlyID: int64(only)})
+	if err != nil {
+		return nil, err
+	}
+
+	refunded := map[ids.ID][]Refund{}
+	for _, r := range refunds {
+		refunded[r.OrderID] = append(refunded[r.OrderID], Refund{r.ID, r.ReceiptNo, r.Amount, r.Reason, r.Date, r.At})
+	}
 	paid := map[ids.ID][]Payment{}
 	for _, p := range payments {
 		paid[p.OrderID] = append(paid[p.OrderID], Payment{p.ID, p.Method, ids.ID(p.Channel), p.Amount, p.Date, p.At})
@@ -158,7 +177,7 @@ func load(ctx context.Context, q *dbgen.Queries, store ids.ID, from string, only
 	for i, o := range orders {
 		out[i] = Order{ID: o.ID, OrderNo: o.OrderNo, Date: o.Date, ChannelID: o.ChannelID, AgencyRef: o.AgencyRef, Phone: o.Phone,
 			Status: o.Status, Guests: byOrder[o.ID], Payments: append([]Payment{}, paid[o.ID]...), Note: o.Note, CancelReason: o.CancelReason,
-			Tip: o.Tip, PayNote: o.PayNote, ReceiptNo: o.ReceiptNo}
+			Tip: o.Tip, PayNote: o.PayNote, ReceiptNo: o.ReceiptNo, Refunds: refunded[o.ID]}
 	}
 	return out, nil
 }
@@ -372,7 +391,7 @@ func setStatus(ctx context.Context, q *dbgen.Queries, s platform.Session, id ids
 		if paid, err := hasMoney(ctx, q, s.StoreID, id, o.ReceiptNo); err != nil {
 			return err
 		} else if paid {
-			return platform.Conflict("ออเดอร์นี้รับเงินแล้ว ยกเลิกไม่ได้")
+			return platform.Conflict("ออเดอร์นี้รับเงินแล้ว คืนเงินก่อนจึงยกเลิกได้")
 		}
 	}
 	if err := q.SetOrderStatus(ctx, dbgen.SetOrderStatusParams{ID: id, StoreID: s.StoreID, Status: status, CancelReason: reason, Actor: s.UserID}); err != nil {
@@ -479,7 +498,7 @@ func setAddons(ctx context.Context, q *dbgen.Queries, store, order, item ids.ID,
 	if paid, err := hasMoney(ctx, q, store, order, o.ReceiptNo); err != nil {
 		return err
 	} else if paid {
-		return platform.Conflict("ออเดอร์นี้รับเงินแล้ว แก้บริการเสริมไม่ได้")
+		return platform.Conflict("ออเดอร์นี้รับเงินแล้ว คืนเงินก่อนจึงแก้บริการเสริมได้")
 	}
 	svc, err := q.GetServiceForOrder(ctx, dbgen.GetServiceForOrderParams{ID: old.ServiceID, StoreID: store, DurationMin: old.DurationMin})
 	if err != nil {

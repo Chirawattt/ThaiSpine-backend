@@ -48,8 +48,8 @@ func Lock(ctx context.Context, q *dbgen.Queries, store ids.ID) (dbgen.LockOpenSh
 	return row, err
 }
 
-// drawer = เงินในลิ้นชักของกะที่ล็อกไว้แล้ว
-func drawer(ctx context.Context, q *dbgen.Queries, store ids.ID, shift dbgen.LockOpenShiftRow) (int64, error) {
+// Drawer = เงินในลิ้นชักของกะที่ล็อกไว้แล้ว
+func Drawer(ctx context.Context, q *dbgen.Queries, store ids.ID, shift dbgen.LockOpenShiftRow) (int64, error) {
 	sum, err := q.SumCash(ctx, dbgen.SumCashParams{ShiftID: shift.ID, StoreID: store})
 	return shift.OpenCounted + sum, err
 }
@@ -108,7 +108,7 @@ func closeShift(ctx context.Context, q *dbgen.Queries, s platform.Session, in cl
 	if shift.ShiftNo != in.No {
 		return 0, platform.Conflict("กะ " + in.No + " ปิดไปแล้ว")
 	}
-	expected, err := drawer(ctx, q, s.StoreID, shift)
+	expected, err := Drawer(ctx, q, s.StoreID, shift)
 	if err != nil {
 		return 0, err
 	}
@@ -133,7 +133,7 @@ func addEntry(ctx context.Context, q *dbgen.Queries, s platform.Session, in move
 	}
 	amount := in.Amount
 	if in.Kind == "out" {
-		have, err := drawer(ctx, q, s.StoreID, shift)
+		have, err := Drawer(ctx, q, s.StoreID, shift)
 		if err != nil {
 			return 0, err
 		}

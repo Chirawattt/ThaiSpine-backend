@@ -268,6 +268,18 @@ type Payment struct {
 	PaidAt     pgtype.Timestamptz `json:"paidAt"`
 	RecordedAt pgtype.Timestamptz `json:"recordedAt"`
 	CreatedBy  ids.ID             `json:"createdBy"`
+	RefundOfID *int64             `json:"refundOfId"`
+}
+
+type Refund struct {
+	ID        ids.ID             `json:"id"`
+	StoreID   ids.ID             `json:"storeId"`
+	OrderID   ids.ID             `json:"orderId"`
+	ReceiptNo *string            `json:"receiptNo"`
+	Amount    int64              `json:"amount"`
+	Reason    string             `json:"reason"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+	CreatedBy ids.ID             `json:"createdBy"`
 }
 
 type Room struct {

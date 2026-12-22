@@ -70,6 +70,32 @@ func (q *Queries) AddPayment(ctx context.Context, arg AddPaymentParams) error {
 	return err
 }
 
+const addRefund = `-- name: AddRefund :exec
+INSERT INTO refunds (store_id, order_id, receipt_no, amount, reason, created_by)
+VALUES ($1, $2, nullif($3::text, ''), $4, $5, $6)
+`
+
+type AddRefundParams struct {
+	StoreID   ids.ID `json:"storeId"`
+	OrderID   ids.ID `json:"orderId"`
+	ReceiptNo string `json:"receiptNo"`
+	Amount    int64  `json:"amount"`
+	Reason    string `json:"reason"`
+	Actor     ids.ID `json:"actor"`
+}
+
+func (q *Queries) AddRefund(ctx context.Context, arg AddRefundParams) error {
+	_, err := q.db.Exec(ctx, addRefund,
+		arg.StoreID,
+		arg.OrderID,
+		arg.ReceiptNo,
+		arg.Amount,
+		arg.Reason,
+		arg.Actor,
+	)
+	return err
+}
+
 const createOrder = `-- name: CreateOrder :one
 INSERT INTO orders (store_id, order_no, business_date, channel_id, agency_ref, phone, note, created_by, updated_by)
 VALUES ($1, $2, ($3::text)::date, $4, $5, $6, $7, $8, $8)
@@ -766,6 +792,59 @@ func (q *Queries) ListQueue(ctx context.Context, arg ListQueueParams) ([]ids.ID,
 	return items, nil
 }
 
+const listRefunds = `-- name: ListRefunds :many
+SELECT r.id, r.order_id, coalesce(r.receipt_no, '')::text AS receipt_no, r.amount, r.reason,
+  to_char(r.created_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD')::text AS date,
+  (extract(hour FROM r.created_at AT TIME ZONE 'Asia/Bangkok') * 60 + extract(minute FROM r.created_at AT TIME ZONE 'Asia/Bangkok'))::int AS at
+FROM refunds r JOIN orders o ON o.id = r.order_id
+WHERE r.store_id = $1 AND o.business_date >= ($2::text)::date AND ($3::bigint = 0 OR o.id = $3::bigint)
+ORDER BY r.id
+`
+
+type ListRefundsParams struct {
+	StoreID  ids.ID `json:"storeId"`
+	FromDate string `json:"fromDate"`
+	OnlyID   int64  `json:"onlyId"`
+}
+
+type ListRefundsRow struct {
+	ID        ids.ID `json:"id"`
+	OrderID   ids.ID `json:"orderId"`
+	ReceiptNo string `json:"receiptNo"`
+	Amount    int64  `json:"amount"`
+	Reason    string `json:"reason"`
+	Date      string `json:"date"`
+	At        int32  `json:"at"`
+}
+
+func (q *Queries) ListRefunds(ctx context.Context, arg ListRefundsParams) ([]ListRefundsRow, error) {
+	rows, err := q.db.Query(ctx, listRefunds, arg.StoreID, arg.FromDate, arg.OnlyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRefundsRow{}
+	for rows.Next() {
+		var i ListRefundsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrderID,
+			&i.ReceiptNo,
+			&i.Amount,
+			&i.Reason,
+			&i.Date,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockOrder = `-- name: LockOrder :one
 SELECT order_no, status, to_char(business_date, 'YYYY-MM-DD')::text AS date, tip, pay_note,
   coalesce(receipt_no, '')::text AS receipt_no
@@ -824,6 +903,53 @@ func (q *Queries) MoveOrderItem(ctx context.Context, arg MoveOrderItemParams) er
 		arg.StoreID,
 	)
 	return err
+}
+
+const reversePayments = `-- name: ReversePayments :many
+INSERT INTO payments (store_id, order_id, shift_id, method, channel_id, amount, paid_at, refund_of_id, created_by)
+SELECT p.store_id, p.order_id, $1::bigint, p.method, p.channel_id, -p.amount, now(), p.id, $2::bigint
+FROM payments p
+WHERE p.store_id = $3 AND p.order_id = $4 AND p.refund_of_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM payments r WHERE r.refund_of_id = p.id)
+ORDER BY p.id
+RETURNING method, amount
+`
+
+type ReversePaymentsParams struct {
+	ShiftID int64  `json:"shiftId"`
+	Actor   int64  `json:"actor"`
+	StoreID ids.ID `json:"storeId"`
+	OrderID ids.ID `json:"orderId"`
+}
+
+type ReversePaymentsRow struct {
+	Method string `json:"method"`
+	Amount int64  `json:"amount"`
+}
+
+func (q *Queries) ReversePayments(ctx context.Context, arg ReversePaymentsParams) ([]ReversePaymentsRow, error) {
+	rows, err := q.db.Query(ctx, reversePayments,
+		arg.ShiftID,
+		arg.Actor,
+		arg.StoreID,
+		arg.OrderID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReversePaymentsRow{}
+	for rows.Next() {
+		var i ReversePaymentsRow
+		if err := rows.Scan(&i.Method, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setOrderLive = `-- name: SetOrderLive :exec

@@ -176,3 +176,24 @@ UPDATE order_items i SET commission = coalesce(
 FROM service_variants v
 WHERE v.service_id = i.service_id AND v.duration_min = i.duration_min
   AND i.order_id = @order_id AND i.store_id = @store_id AND (@only_id::bigint = 0 OR i.id = @only_id::bigint);
+
+-- name: ReversePayments :many
+INSERT INTO payments (store_id, order_id, shift_id, method, channel_id, amount, paid_at, refund_of_id, created_by)
+SELECT p.store_id, p.order_id, @shift_id::bigint, p.method, p.channel_id, -p.amount, now(), p.id, @actor::bigint
+FROM payments p
+WHERE p.store_id = @store_id AND p.order_id = @order_id AND p.refund_of_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM payments r WHERE r.refund_of_id = p.id)
+ORDER BY p.id
+RETURNING method, amount;
+
+-- name: AddRefund :exec
+INSERT INTO refunds (store_id, order_id, receipt_no, amount, reason, created_by)
+VALUES (@store_id, @order_id, nullif(@receipt_no::text, ''), @amount, @reason, @actor);
+
+-- name: ListRefunds :many
+SELECT r.id, r.order_id, coalesce(r.receipt_no, '')::text AS receipt_no, r.amount, r.reason,
+  to_char(r.created_at AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD')::text AS date,
+  (extract(hour FROM r.created_at AT TIME ZONE 'Asia/Bangkok') * 60 + extract(minute FROM r.created_at AT TIME ZONE 'Asia/Bangkok'))::int AS at
+FROM refunds r JOIN orders o ON o.id = r.order_id
+WHERE r.store_id = @store_id AND o.business_date >= (@from_date::text)::date AND (@only_id::bigint = 0 OR o.id = @only_id::bigint)
+ORDER BY r.id;
